@@ -101,7 +101,7 @@ describe("Seti grammar-dependent icon ownership", () => {
   });
 
   it("preserves the style and font lifetime during grammar invalidation", async () => {
-    const style = document.head.querySelector("style[data-more-icons]");
+    const style = document.head.querySelector('style[data-dynamic-style="more-icons"]');
     const font = Array.from(style.sheet.cssRules).find(
       (rule) => rule.type === CSSRule.FONT_FACE_RULE,
     );
@@ -110,7 +110,7 @@ describe("Seti grammar-dependent icon ownership", () => {
     lumine.config.set("core.customFileTypes", { "source.python": ["auditicon"] });
     await lumine.packages.deactivatePackage("language-javascript");
 
-    expect(document.head.querySelector("style[data-more-icons]")).toBe(style);
+    expect(document.head.querySelector('style[data-dynamic-style="more-icons"]')).toBe(style);
     expect(Array.from(style.sheet.cssRules)).toContain(font);
     expect(style.sheet.cssRules.length).toBe(ruleCount);
   });
@@ -124,6 +124,6 @@ describe("Seti grammar-dependent icon ownership", () => {
     await lumine.packages.activatePackage("language-javascript");
 
     expect(clear).not.toHaveBeenCalled();
-    expect(document.head.querySelector("style[data-more-icons]")).toBe(null);
+    expect(document.head.querySelector('style[data-dynamic-style="more-icons"]')).toBe(null);
   });
 });

@@ -174,7 +174,7 @@ describe("file-icons", () => {
     it("renders the Lumine mark for the user configuration directory", () => {
       expect(fileIcons.resolve("/p/.lumine", { directory: true })).toContain("mi-g-lumine-icon");
 
-      const rule = fileIcons.ruleFor("mi-g-lumine-icon", true);
+      const rule = fileIcons.ruleFor("mi-g-lumine-icon");
       expect(rule).toContain("data:image/svg+xml;base64,");
       expect(rule).toContain("mask:");
       expect(rule).not.toContain("font-family: Devicons");
@@ -220,14 +220,14 @@ describe("file-icons", () => {
     describe("under the icon contract", () => {
       it("emits the font's default size as a box ratio", () => {
         // js-icon is Mfizz (14px default) with no size of its own.
-        const rule = fileIcons.ruleFor("mi-g-js-icon", true);
+        const rule = fileIcons.ruleFor("mi-g-js-icon");
         expect(rule).toContain("font-size: calc(var(--ui-icon-size, 16px) * 14 / 16);");
         expect(rule).not.toContain("top:");
       });
 
       it("keeps a glyph's own size deviation", () => {
         // bootstrap-icon deviates from Devicons' 16px default down to 15px.
-        const rule = fileIcons.ruleFor("mi-g-bootstrap-icon", true);
+        const rule = fileIcons.ruleFor("mi-g-bootstrap-icon");
         expect(rule).toContain("* 15 / 16");
       });
 
@@ -238,31 +238,29 @@ describe("file-icons", () => {
         // looking right and outliers — tex-icon records top 4 — sitting low.
         // Every glyph of a font now shifts by that font's measured nudge.
         for (const name of ["mi-g-js-icon", "mi-g-agda-icon", "mi-g-bootstrap-icon"]) {
-          expect(fileIcons.ruleFor(name, true)).toContain("translate: 0px 1px;");
+          expect(fileIcons.ruleFor(name)).toContain("translate: 0px 1px;");
         }
         // tex-icon records the largest deviation in the set; it moves like the
         // rest of its font rather than 3px further down.
-        expect(fileIcons.ruleFor("mi-g-tex-icon", true)).toContain("translate: 0px 1px;");
+        expect(fileIcons.ruleFor("mi-g-tex-icon")).toContain("translate: 0px 1px;");
         // The octicon-font glyphs need no nudge, so they emit none at all.
-        expect(fileIcons.ruleFor("mi-g-database-icon", true)).not.toContain("translate:");
+        expect(fileIcons.ruleFor("mi-g-database-icon")).not.toContain("translate:");
       });
 
       it("emits no translate for a glyph its font already centres", () => {
         // database-icon: octicons defaults, octicons nudge 0.
-        expect(fileIcons.ruleFor("mi-g-database-icon", true)).toContain("* 16 / 16");
-        expect(fileIcons.ruleFor("mi-g-database-icon", true)).not.toContain("translate:");
+        expect(fileIcons.ruleFor("mi-g-database-icon")).toContain("* 16 / 16");
+        expect(fileIcons.ruleFor("mi-g-database-icon")).not.toContain("translate:");
       });
 
       it("keeps horizontal offsets", () => {
         // swift-icon carries left: -1; horizontal offsets stay, since they
         // correct the ink inside an advance the contract centres unchanged.
-        expect(fileIcons.ruleFor("mi-g-swift-icon", true)).toContain("translate: -1px 1px;");
+        expect(fileIcons.ruleFor("mi-g-swift-icon")).toContain("translate: -1px 1px;");
       });
 
       it("leaves colour classes alone", () => {
-        expect(fileIcons.ruleFor("mi-c-medium-yellow", true)).toBe(
-          "color: var(--mi-medium-yellow);",
-        );
+        expect(fileIcons.ruleFor("mi-c-medium-yellow")).toBe("color: var(--mi-medium-yellow);");
       });
     });
   });
@@ -315,7 +313,7 @@ describe("file-icons", () => {
     it("keeps the manifest's designed size under the icon contract", () => {
       // Seti's 150% is row-relative by design (the VS Code manifest declares
       // it); the contract centres the oversized ink instead of scaling it.
-      const rule = seti.ruleFor("mi-s-_javascript", true);
+      const rule = seti.ruleFor("mi-s-_javascript");
       expect(rule).toContain("font-size: 150%;");
       // The calibrated set-wide nudge down to the octicon reference position.
       expect(rule).toContain("translate: 0px 1px;");

@@ -30,7 +30,7 @@ describe("native icon set initialization ownership", () => {
     pending.resolve(next);
     await flushMicrotasks();
     expect(next.load).not.toHaveBeenCalled();
-    expect(document.head.querySelector("style[data-more-icons]")).toBeNull();
+    expect(document.head.querySelector('style[data-dynamic-style="more-icons"]')).toBeNull();
   });
 
   it("ignores an old import after the configured icon set changes", async () => {

@@ -3,7 +3,7 @@ const path = require("path");
 const PACKAGE_ROOT = path.join(__dirname, "..");
 
 function styleElement() {
-  return document.head.querySelector("style[data-more-icons]");
+  return document.head.querySelector('style[data-dynamic-style="more-icons"]');
 }
 
 function ruleTexts() {
@@ -72,7 +72,7 @@ describe("activation", () => {
     await lumine.packages.deactivatePackage("more-icons");
   });
 
-  it("installs a single stylesheet holding the fonts and shared geometry", () => {
+  it("installs a single stylesheet holding the fonts and glyph styles", () => {
     expect(styleElement()).not.toBe(null);
 
     const fontFaces = ruleTexts().filter((rule) => rule.startsWith("@font-face"));
@@ -85,12 +85,14 @@ describe("activation", () => {
     expect(ruleTexts().some((rule) => rule.includes(".icon.mi-icon::before"))).toBe(true);
   });
 
-  it("detects the editor's icon contract and emits against its box", () => {
-    // The editor declares --icon-contract: box in its base variables, so the
-    // shared rule restates the contract frame and glyph rules size themselves
-    // as ratios of the contract box instead of absolute pixels.
-    const shared = ruleTexts().find((rule) => rule.includes(".icon.mi-icon::before"));
-    expect(shared).toContain("vertical-align: text-bottom");
+  it("sizes glyphs relative to the editor's icon box", () => {
+    const icon = document.createElement("span");
+    icon.classList.add("icon", ...classesFor("/p/script.py"));
+    icon.style.setProperty("--ui-icon-size", "20px");
+    jasmine.attachToDOM(icon);
+    const style = getComputedStyle(icon, "::before");
+    expect(style.width).toBe("20px");
+    expect(style.verticalAlign).toBe("text-bottom");
 
     expect(classesFor("/p/script.py")).toContain("mi-g-python-icon");
     const glyph = ruleTexts().find((rule) => rule.includes("mi-g-python-icon"));
