@@ -3,14 +3,6 @@ const assert = require("node:assert/strict");
 describe("native icon set initialization ownership", () => {
   let pack, loader, service;
   const target = { path: "/p/main.js", hints: {} };
-  const deferred = () => {
-    let resolve;
-    const promise = new Promise((complete) => {
-      resolve = complete;
-    });
-    return { promise, resolve };
-  };
-
   beforeEach(() => {
     lumine.config.set("more-icons.set", "file-icons");
     pack = lumine.packages.loadPackage("more-icons");
@@ -23,7 +15,7 @@ describe("native icon set initialization ownership", () => {
   });
 
   it("does not install or read a set after deactivation during its import", async (t) => {
-    const loading = deferred();
+    const loading = Promise.withResolvers();
     const next = { load: t.mock.fn() };
     t.mock.method(loader, "load", () => loading.promise);
     await lumine.packages.activatePackage("more-icons");
@@ -36,7 +28,7 @@ describe("native icon set initialization ownership", () => {
 
   it("ignores an old import after the configured icon set changes", async (t) => {
     const actualSeti = await loader.load("seti");
-    const loading = deferred();
+    const loading = Promise.withResolvers();
     const retired = { load: t.mock.fn() };
     t.mock.method(loader, "load", (name) =>
       name === "file-icons" ? loading.promise : Promise.resolve(actualSeti),
