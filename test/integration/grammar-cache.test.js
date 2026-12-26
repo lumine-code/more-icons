@@ -100,7 +100,7 @@ describe("Seti grammar-dependent icon ownership", () => {
 
     assert.ok(seti.resolve("/p/file.apex").includes("mi-s-_salesforce"));
     assert.deepEqual(
-      select.mock.calls.map((call) => call.arguments).filter(([file]) => file === "/p/file.apex"),
+      globalThis.callArgs(select).filter(([file]) => file === "/p/file.apex"),
       [],
     );
   });
