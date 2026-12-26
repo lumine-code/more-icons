@@ -47,14 +47,11 @@ module.exports = [
     },
   },
   {
-    // Jasmine specs run in the editor's test runner with its fake-clock helper.
-    files: ["spec/**", "**/*-spec.js"],
+    files: ["spec/**", "test/integration/**"],
     languageOptions: {
       globals: {
-        ...globals.jasmine,
         // Async helpers the editor's spec runner injects; see the matching
         // block in lumine/eslint.config.js.
-        advanceClock: "readonly",
         // Waiting primitives injected onto `window` by the editor's spec harness.
         conditionPromise: "readonly",
         emitterEventPromise: "readonly",

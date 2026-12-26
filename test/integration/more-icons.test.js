@@ -1,55 +1,63 @@
+const { describe, it, beforeEach, afterEach } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 
-const glyphs = require("../sets/file-icons/glyphs.json");
-const fonts = require("../sets/file-icons/fonts.json");
-const palette = require("../sets/file-icons/palette.json");
-const iconTable = require("../lib/icon-table");
-const fileIcons = require("../lib/set-file-icons");
-const seti = require("../lib/set-seti");
+const glyphs = require("../../sets/file-icons/glyphs.json");
+const fonts = require("../../sets/file-icons/fonts.json");
+const palette = require("../../sets/file-icons/palette.json");
+const iconTable = require("../../lib/icon-table");
+const fileIcons = require("../../lib/set-file-icons");
+const seti = require("../../lib/set-seti");
 
 describe("file-icons", () => {
   describe("the vendored data", () => {
     it("carries every glyph rule the upstream stylesheet defined", () => {
       // 929 = .fi 804 + .devicons 51 + .fa 33 + .mf 21 + .octicons 20. If a
       // refresh changes this, re-run `npm run build:glyphs` and check the diff.
-      expect(Object.keys(glyphs).length).toBe(929);
+      assert.equal(Object.keys(glyphs).length, 929);
     });
 
     it("gives every glyph a font and a codepoint", () => {
       const broken = Object.entries(glyphs).filter(
         ([, glyph]) => !glyph.font || !/^[0-9a-f]+$/.test(glyph.char),
       );
-      expect(broken).toEqual([]);
+      assert.deepEqual(broken, []);
     });
 
     it("has a light and a dark value for all thirty colours", () => {
-      expect(Object.keys(palette.dark).length).toBe(30);
-      expect(Object.keys(palette.light).length).toBe(30);
+      assert.equal(Object.keys(palette.dark).length, 30);
+      assert.equal(Object.keys(palette.light).length, 30);
       const notHex = Object.values(palette.dark)
         .concat(Object.values(palette.light))
         .filter((value) => !/^#[0-9a-f]{6}$/.test(value));
-      expect(notHex).toEqual([]);
+      assert.deepEqual(notHex, []);
     });
 
     it("decodes the match table into its six indexes", () => {
-      expect([
-        iconTable.directories.byName.length,
-        iconTable.directories.byInterpreter.length,
-        iconTable.directories.byLanguage.length,
-        iconTable.directories.byPath.length,
-        iconTable.directories.byScope.length,
-        iconTable.directories.bySignature.length,
-      ]).toEqual([54, 0, 0, 1, 0, 0]);
-      expect([
-        iconTable.files.byName.length,
-        iconTable.files.byInterpreter.length,
-        iconTable.files.byLanguage.length,
-        iconTable.files.byPath.length,
-        iconTable.files.byScope.length,
-        iconTable.files.bySignature.length,
-      ]).toEqual([2087, 232, 553, 45, 600, 147]);
+      assert.deepEqual(
+        [
+          iconTable.directories.byName.length,
+          iconTable.directories.byInterpreter.length,
+          iconTable.directories.byLanguage.length,
+          iconTable.directories.byPath.length,
+          iconTable.directories.byScope.length,
+          iconTable.directories.bySignature.length,
+        ],
+        [54, 0, 0, 1, 0, 0],
+      );
+      assert.deepEqual(
+        [
+          iconTable.files.byName.length,
+          iconTable.files.byInterpreter.length,
+          iconTable.files.byLanguage.length,
+          iconTable.files.byPath.length,
+          iconTable.files.byScope.length,
+          iconTable.files.bySignature.length,
+        ],
+        [2087, 232, 553, 45, 600, 147],
+      );
       for (const icon of iconTable.files.byName) {
-        expect(icon.match instanceof RegExp).toBe(true);
+        assert.equal(icon.match instanceof RegExp, true);
       }
     });
 
@@ -58,33 +66,33 @@ describe("file-icons", () => {
         .concat(iconTable.directories.byName)
         .map((icon) => icon.icon)
         .filter((name) => !Object.hasOwn(glyphs, name) && !name.startsWith("icon-"));
-      expect(unresolved).toEqual([]);
+      assert.deepEqual(unresolved, []);
     });
 
     it("carries a font default for every family a glyph names", () => {
       const families = new Set(Object.values(glyphs).map((glyph) => glyph.font));
       for (const family of families) {
         const font = fonts[family];
-        expect(font).toBeDefined();
-        expect(font.size).toBeGreaterThanOrEqual(13);
-        expect(font.size).toBeLessThanOrEqual(16);
-        expect(font.top).toBeGreaterThanOrEqual(0);
-        expect(font.top).toBeLessThanOrEqual(3);
-        expect(typeof font.nudge).toBe("number");
+        assert.notEqual(font, undefined);
+        assert.ok(font.size >= 13);
+        assert.ok(font.size <= 16);
+        assert.ok(font.top >= 0);
+        assert.ok(font.top <= 3);
+        assert.equal(typeof font.nudge, "number");
       }
     });
   });
 
   describe("the file-icons set", () => {
     it("matches by extension", () => {
-      expect(fileIcons.resolve("/p/main.js")).toContain("mi-g-js-icon");
-      expect(fileIcons.resolve("/p/script.py")).toContain("mi-g-python-icon");
-      expect(fileIcons.resolve("/p/main.rs")).toContain("mi-g-rust-icon");
+      assert.ok(fileIcons.resolve("/p/main.js").includes("mi-g-js-icon"));
+      assert.ok(fileIcons.resolve("/p/script.py").includes("mi-g-python-icon"));
+      assert.ok(fileIcons.resolve("/p/main.rs").includes("mi-g-rust-icon"));
     });
 
     it("matches by exact filename ahead of extension", () => {
-      expect(fileIcons.resolve("/p/Gemfile")).toContain("mi-g-bundler-icon");
-      expect(fileIcons.resolve("/p/.gitignore")).toContain("mi-g-git-icon");
+      assert.ok(fileIcons.resolve("/p/Gemfile").includes("mi-g-bundler-icon"));
+      assert.ok(fileIcons.resolve("/p/.gitignore").includes("mi-g-git-icon"));
     });
 
     it("recognises the refreshed upstream filenames", () => {
@@ -108,17 +116,21 @@ describe("file-icons", () => {
       ];
 
       for (const [filePath, icon] of cases) {
-        expect(fileIcons.resolve(filePath)).toContain(icon);
+        assert.ok(fileIcons.resolve(filePath).includes(icon));
       }
     });
 
     it("recognises the refreshed upstream path rules", () => {
-      expect(fileIcons.resolve("/usr/share/games/fortunes/cookie")).toContain("mi-g-database-icon");
-      expect(fileIcons.resolve("/home/u/.config/GIMP/filters/GimpFoo.settings")).toContain(
-        "mi-g-gimp-icon",
+      assert.ok(
+        fileIcons.resolve("/usr/share/games/fortunes/cookie").includes("mi-g-database-icon"),
       );
-      expect(fileIcons.resolve("/usr/share/groff/current/tmac/papers/Index")).toContain(
-        "mi-g-book-icon",
+      assert.ok(
+        fileIcons
+          .resolve("/home/u/.config/GIMP/filters/GimpFoo.settings")
+          .includes("mi-g-gimp-icon"),
+      );
+      assert.ok(
+        fileIcons.resolve("/usr/share/groff/current/tmac/papers/Index").includes("mi-g-book-icon"),
       );
     });
 
@@ -133,25 +145,25 @@ describe("file-icons", () => {
         ["Eldev", "medium-orange"],
       ];
       for (const [name, colour] of cases) {
-        expect(fileIcons.resolve(path.join("owned-icons", name))).toContain("mi-g-emacs-icon");
-        expect(fileIcons.resolve(path.join("owned-icons", name))).toContain(`mi-c-${colour}`);
+        assert.ok(fileIcons.resolve(path.join("owned-icons", name)).includes("mi-g-emacs-icon"));
+        assert.ok(fileIcons.resolve(path.join("owned-icons", name)).includes(`mi-c-${colour}`));
       }
-      expect(fileIcons.resolve("owned-icons/dynvars.json")).toContain("mi-g-json-icon");
-      expect(fileIcons.resolve("owned-icons/Keg.js")).toContain("mi-g-js-icon");
-      expect(fileIcons.resolve("owned-icons/trampoline")).toBeNull();
+      assert.ok(fileIcons.resolve("owned-icons/dynvars.json").includes("mi-g-json-icon"));
+      assert.ok(fileIcons.resolve("owned-icons/Keg.js").includes("mi-g-js-icon"));
+      assert.equal(fileIcons.resolve("owned-icons/trampoline"), null);
     });
 
     it("retains the Info-directory signature in the decoded source index", () => {
       const entry = iconTable.files.bySignature.find((icon) =>
         icon.signature.test("This is the file /usr/share/info/dir, an index of available manuals."),
       );
-      expect(entry?.icon).toBe("icon-file-text");
-      expect(entry.scope.test("text.info")).toBe(true);
+      assert.equal(entry?.icon, "icon-file-text");
+      assert.equal(entry.scope.test("text.info"), true);
     });
 
     it("recognises the Lefthook support directory", () => {
-      expect(fileIcons.resolve("/p/.lefthook-local", { directory: true })).toContain(
-        "mi-g-lefthook-icon",
+      assert.ok(
+        fileIcons.resolve("/p/.lefthook-local", { directory: true }).includes("mi-g-lefthook-icon"),
       );
     });
 
@@ -165,51 +177,55 @@ describe("file-icons", () => {
       ];
 
       for (const [filePath, icon] of cases) {
-        expect(fileIcons.resolve(filePath)).toContain(icon);
+        assert.ok(fileIcons.resolve(filePath).includes(icon));
       }
-      expect(fileIcons.resolve("/p/.lumine", { directory: true })).toContain("mi-g-lumine-icon");
-      expect(fileIcons.resolve("/p/.atomproject.json")).not.toContain("mi-g-lumine-icon");
+      assert.ok(fileIcons.resolve("/p/.lumine", { directory: true }).includes("mi-g-lumine-icon"));
+      assert.ok(!fileIcons.resolve("/p/.atomproject.json").includes("mi-g-lumine-icon"));
     });
 
     it("renders the Lumine mark for the user configuration directory", () => {
-      expect(fileIcons.resolve("/p/.lumine", { directory: true })).toContain("mi-g-lumine-icon");
+      assert.ok(fileIcons.resolve("/p/.lumine", { directory: true }).includes("mi-g-lumine-icon"));
 
       const rule = fileIcons.ruleFor("mi-g-lumine-icon");
-      expect(rule).toContain("data:image/svg+xml;base64,");
-      expect(rule).toContain("mask:");
-      expect(rule).not.toContain("font-family: Devicons");
-      expect(rule).not.toContain('content: "\\e664"');
+      assert.ok(rule.includes("data:image/svg+xml;base64,"));
+      assert.ok(rule.includes("mask:"));
+      assert.ok(!rule.includes("font-family: Devicons"));
+      assert.ok(!rule.includes('content: "\\e664"'));
     });
 
     it("ignores template and backup suffixes", () => {
-      expect(fileIcons.resolve("/p/main.js.tpl")).toContain("mi-g-js-icon");
-      expect(fileIcons.resolve("/p/config.json~orig")).toContain("mi-g-json-icon");
+      assert.ok(fileIcons.resolve("/p/main.js.tpl").includes("mi-g-js-icon"));
+      assert.ok(fileIcons.resolve("/p/config.json~orig").includes("mi-g-json-icon"));
     });
 
     it("passes core octicon classes through untouched", () => {
       const classes = fileIcons.resolve("/p/notes.txt");
-      expect(classes).toContain("icon-file-text");
-      expect(classes).not.toContain("mi-icon");
+      assert.ok(classes.includes("icon-file-text"));
+      assert.ok(!classes.includes("mi-icon"));
     });
 
     it("picks the colour that matches the interface theme", () => {
       // 203 file rules name a different tone per mode; bower is one of them.
-      expect(fileIcons.resolve("/p/bower.json", { mode: "dark" })).toContain("mi-c-medium-yellow");
-      expect(fileIcons.resolve("/p/bower.json", { mode: "light" })).toContain("mi-c-medium-orange");
+      assert.ok(
+        fileIcons.resolve("/p/bower.json", { mode: "dark" }).includes("mi-c-medium-yellow"),
+      );
+      assert.ok(
+        fileIcons.resolve("/p/bower.json", { mode: "light" }).includes("mi-c-medium-orange"),
+      );
     });
 
     it("builds a declaration for every class it hands out", () => {
       for (const className of fileIcons.resolve("/p/main.js")) {
         if (className === "mi-icon") continue;
-        expect(fileIcons.ruleFor(className)).toBeTruthy();
+        assert.ok(fileIcons.ruleFor(className));
       }
-      expect(fileIcons.ruleFor("mi-g-js-icon")).toContain('content: "\\f129"');
-      expect(fileIcons.ruleFor("mi-c-medium-yellow")).toBe("color: var(--mi-medium-yellow);");
+      assert.ok(fileIcons.ruleFor("mi-g-js-icon").includes('content: "\\f129"'));
+      assert.equal(fileIcons.ruleFor("mi-c-medium-yellow"), "color: var(--mi-medium-yellow);");
     });
 
     it("returns null for a class it does not own", () => {
-      expect(fileIcons.ruleFor("icon-file-text")).toBe(null);
-      expect(fileIcons.ruleFor("mi-g-not-a-real-icon")).toBe(null);
+      assert.equal(fileIcons.ruleFor("icon-file-text"), null);
+      assert.equal(fileIcons.ruleFor("mi-g-not-a-real-icon"), null);
     });
 
     // Contract-mode emission: every glyph resolves to its upstream absolute
@@ -221,14 +237,14 @@ describe("file-icons", () => {
       it("emits the font's default size as a box ratio", () => {
         // js-icon is Mfizz (14px default) with no size of its own.
         const rule = fileIcons.ruleFor("mi-g-js-icon");
-        expect(rule).toContain("font-size: calc(var(--ui-icon-size, 16px) * 14 / 16);");
-        expect(rule).not.toContain("top:");
+        assert.ok(rule.includes("font-size: calc(var(--ui-icon-size, 16px) * 14 / 16);"));
+        assert.ok(!rule.includes("top:"));
       });
 
       it("keeps a glyph's own size deviation", () => {
         // bootstrap-icon deviates from Devicons' 16px default down to 15px.
         const rule = fileIcons.ruleFor("mi-g-bootstrap-icon");
-        expect(rule).toContain("* 15 / 16");
+        assert.ok(rule.includes("* 15 / 16"));
       });
 
       it("moves a glyph by its font's nudge alone, whatever top it recorded", () => {
@@ -238,29 +254,29 @@ describe("file-icons", () => {
         // looking right and outliers — tex-icon records top 4 — sitting low.
         // Every glyph of a font now shifts by that font's measured nudge.
         for (const name of ["mi-g-js-icon", "mi-g-agda-icon", "mi-g-bootstrap-icon"]) {
-          expect(fileIcons.ruleFor(name)).toContain("translate: 0px 1px;");
+          assert.ok(fileIcons.ruleFor(name).includes("translate: 0px 1px;"));
         }
         // tex-icon records the largest deviation in the set; it moves like the
         // rest of its font rather than 3px further down.
-        expect(fileIcons.ruleFor("mi-g-tex-icon")).toContain("translate: 0px 1px;");
+        assert.ok(fileIcons.ruleFor("mi-g-tex-icon").includes("translate: 0px 1px;"));
         // The octicon-font glyphs need no nudge, so they emit none at all.
-        expect(fileIcons.ruleFor("mi-g-database-icon")).not.toContain("translate:");
+        assert.ok(!fileIcons.ruleFor("mi-g-database-icon").includes("translate:"));
       });
 
       it("emits no translate for a glyph its font already centres", () => {
         // database-icon: octicons defaults, octicons nudge 0.
-        expect(fileIcons.ruleFor("mi-g-database-icon")).toContain("* 16 / 16");
-        expect(fileIcons.ruleFor("mi-g-database-icon")).not.toContain("translate:");
+        assert.ok(fileIcons.ruleFor("mi-g-database-icon").includes("* 16 / 16"));
+        assert.ok(!fileIcons.ruleFor("mi-g-database-icon").includes("translate:"));
       });
 
       it("keeps horizontal offsets", () => {
         // swift-icon carries left: -1; horizontal offsets stay, since they
         // correct the ink inside an advance the contract centres unchanged.
-        expect(fileIcons.ruleFor("mi-g-swift-icon")).toContain("translate: -1px 1px;");
+        assert.ok(fileIcons.ruleFor("mi-g-swift-icon").includes("translate: -1px 1px;"));
       });
 
       it("leaves colour classes alone", () => {
-        expect(fileIcons.ruleFor("mi-c-medium-yellow")).toBe("color: var(--mi-medium-yellow);");
+        assert.equal(fileIcons.ruleFor("mi-c-medium-yellow"), "color: var(--mi-medium-yellow);");
       });
     });
   });
@@ -280,47 +296,47 @@ describe("file-icons", () => {
     it("matches the longest extension first", () => {
       // `apex` is one of the few extensions Seti maps directly rather than
       // routing through a language id.
-      expect(seti.resolve("/p/thing.apex")).toContain("mi-s-_salesforce");
+      assert.ok(seti.resolve("/p/thing.apex").includes("mi-s-_salesforce"));
     });
 
     it("routes mainstream languages through languageIds", () => {
       // Seti has no `js` or `py` entry under fileExtensions at all — these only
       // resolve because the grammar lookup supplies a language id.
-      expect(seti.resolve("/p/main.js")).toContain("mi-s-_javascript");
-      expect(seti.resolve("/p/script.py")).toContain("mi-s-_python");
+      assert.ok(seti.resolve("/p/main.js").includes("mi-s-_javascript"));
+      assert.ok(seti.resolve("/p/script.py").includes("mi-s-_python"));
     });
 
     it("falls back to the default icon", () => {
-      expect(seti.resolve("/p/unknown.zzzz")).toContain("mi-s-_default");
+      assert.ok(seti.resolve("/p/unknown.zzzz").includes("mi-s-_default"));
     });
 
     it("uses the light definitions on a light interface theme", () => {
-      expect(seti.resolve("/p/main.js", { mode: "light" })).toContain("mi-s-_javascript_light");
+      assert.ok(seti.resolve("/p/main.js", { mode: "light" }).includes("mi-s-_javascript_light"));
     });
 
     it("leaves directories alone", () => {
-      expect(seti.resolve("/p/src", { directory: true })).toBe(null);
+      assert.equal(seti.resolve("/p/src", { directory: true }), null);
     });
 
     it("builds a font declaration from the manifest", () => {
       const rule = seti.ruleFor("mi-s-_javascript");
-      expect(rule).toContain("font-family: seti;");
-      expect(rule).toContain("font-size: 150%;");
-      expect(rule).toMatch(/content: "\\E[0-9A-F]+";/);
-      expect(rule).toMatch(/color: #[0-9a-f]{6};/);
+      assert.ok(rule.includes("font-family: seti;"));
+      assert.ok(rule.includes("font-size: 150%;"));
+      assert.match(rule, /content: "\\E[0-9A-F]+";/);
+      assert.match(rule, /color: #[0-9a-f]{6};/);
     });
 
     it("keeps the manifest's designed size under the icon contract", () => {
       // Seti's 150% is row-relative by design (the VS Code manifest declares
       // it); the contract centres the oversized ink instead of scaling it.
       const rule = seti.ruleFor("mi-s-_javascript");
-      expect(rule).toContain("font-size: 150%;");
+      assert.ok(rule.includes("font-size: 150%;"));
       // The calibrated set-wide nudge down to the octicon reference position.
-      expect(rule).toContain("translate: 0px 1px;");
+      assert.ok(rule.includes("translate: 0px 1px;"));
     });
 
     it("rejects a folder with no manifest", () => {
-      expect(() => seti.load(path.join(__dirname, "fixtures"))).toThrow();
+      assert.throws(() => seti.load(path.join(__dirname, "../../spec/fixtures")));
     });
   });
 });

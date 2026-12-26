@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -10,11 +12,10 @@ const SENTINEL_FONT =
 describe("More Icons native font map boundary", () => {
   let root, face, icon, resource;
 
-  beforeEach(async () => {
-    jasmine.useRealClock();
+  beforeEach(async (t) => {
     for (const method of ["openExternal", "openPath", "showItemInFolder", "openApplication"])
-      spyOn(lumine.shell, method).and.returnValue(Promise.resolve());
-    spyOn(lumine.application, "openWindow").and.returnValue(Promise.resolve());
+      t.mock.method(lumine.shell, method, async () => {});
+    t.mock.method(lumine.application, "openWindow", async () => {});
     lumine.config.set("more-icons.set", "file-icons");
     lumine.config.set("more-icons.customThemePath", "");
     root = fs.mkdtempSync(path.join(os.tmpdir(), "more-icons-font-map-"));
@@ -26,7 +27,7 @@ describe("More Icons native font map boundary", () => {
     await lumine.packages.activatePackage("more-icons");
     icon = document.createElement("span");
     icon.className = "icon";
-    jasmine.attachToDOM(icon);
+    globalThis.attachToDOM(icon);
   });
 
   afterEach(async () => {
@@ -81,13 +82,19 @@ describe("More Icons native font map boundary", () => {
       }
       const style = getComputedStyle(icon, "::before");
       const character = String.fromCodePoint(codepoint);
-      expect(style.fontFamily).toContain("file-icons");
-      expect(style.content.slice(1, -1)).toBe(character);
+      assert.ok(style.fontFamily.includes("file-icons"));
+      assert.equal(style.content.slice(1, -1), character);
       await document.fonts.load(`64px ${style.fontFamily}`, character);
       const actual = raster(character, `64px ${style.fontFamily}, OwnedIconSentinel`);
       const fallback = raster(character, "64px OwnedIconSentinel");
-      expect(actual.some((byte) => byte !== 0)).toBeTrue();
-      expect(actual.some((byte, index) => byte !== fallback[index])).toBeTrue();
+      assert.equal(
+        actual.some((byte) => byte !== 0),
+        true,
+      );
+      assert.equal(
+        actual.some((byte, index) => byte !== fallback[index]),
+        true,
+      );
     });
   }
 });

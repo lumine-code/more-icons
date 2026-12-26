@@ -32,7 +32,7 @@ jobs:
         run: npm run format:check
 
   integration:
-    # Run the Jasmine spec suite inside a real Lumine build; the specs exercise
+    # Run the Node integration suite inside a real Lumine build; the specs exercise
     # the editor runtime (text editors, modal panels, and command dispatch).
     name: Lumine integration specs on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -45,8 +45,6 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
-      LUMINE_JASMINE_REPORTER: list
     steps:
       - uses: actions/checkout@v7
         with:
@@ -82,7 +80,7 @@ jobs:
       - name: Rebuild native modules for Electron
         working-directory: lumine
         run: npm run build
-      - name: Run the Jasmine spec suite
+      - name: Run the Node integration suite
         working-directory: lumine
         timeout-minutes: 20
         run: |
@@ -92,7 +90,7 @@ jobs:
           export TMPDIR="$TEMP"
           mkdir -p "$LUMINE_HOME" "$TEMP"
           if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run --auto-servernum npm start -- --test ../more-icons/spec
+            xvfb-run --auto-servernum node script/test-renderer.js ../more-icons/test/integration
           else
-            npm start -- --test ../more-icons/spec
+            node script/test-renderer.js ../more-icons/test/integration
           fi

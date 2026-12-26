@@ -1,6 +1,8 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 
-const PACKAGE_ROOT = path.join(__dirname, "..");
+const PACKAGE_ROOT = path.join(__dirname, "../..");
 
 function styleElement() {
   return document.head.querySelector('style[data-dynamic-style="more-icons"]');
@@ -13,17 +15,15 @@ function ruleTexts() {
 
 describe("activation bootstrap", () => {
   let service, finishImport;
-  beforeEach(async () => {
-    jasmine.useRealClock();
+  beforeEach(async (t) => {
     const pack = lumine.packages.loadPackage(PACKAGE_ROOT);
     pack.requireMainModule();
-    const loader = require("../lib/set-loader");
+    const loader = require("../../lib/set-loader");
     const actual = await loader.load("file-icons");
-    spyOn(loader, "load").and.returnValue(
-      new Promise((resolve) => {
-        finishImport = () => resolve(actual);
-      }),
-    );
+    const loading = new Promise((resolve) => {
+      finishImport = () => resolve(actual);
+    });
+    t.mock.method(loader, "load", () => loading);
     await lumine.packages.activatePackage("more-icons");
     service = pack.mainModule.provideIcons();
   });
@@ -31,14 +31,14 @@ describe("activation bootstrap", () => {
     await lumine.packages.deactivatePackage("more-icons");
   });
   it("publishes a cheap async facade before warming the icon set", async () => {
-    expect(service.async).toBe(true);
-    expect(styleElement()).toBe(null);
-    expect(service.iconFor({ path: "/p/script.py", hints: {} })).toBe(null);
+    assert.equal(service.async, true);
+    assert.equal(styleElement(), null);
+    assert.equal(service.iconFor({ path: "/p/script.py", hints: {} }), null);
     finishImport();
     await conditionPromise(() => service.iconFor({ path: "/p/script.py", hints: {} }) !== null);
-    expect(styleElement()).not.toBe(null);
-    expect(service.iconFor({ path: "/p/script.py", hints: {} }).classes).toContain(
-      "mi-g-python-icon",
+    assert.notEqual(styleElement(), null);
+    assert.ok(
+      service.iconFor({ path: "/p/script.py", hints: {} }).classes.includes("mi-g-python-icon"),
     );
   });
 });
@@ -51,7 +51,6 @@ describe("activation", () => {
   const classesFor = (filePath, hints) => iconFor(filePath, hints).classes;
 
   beforeEach(async () => {
-    jasmine.useRealClock();
     // The colour classes and the Seti definitions both differ by interface
     // mode, and the spec runner's default is light. Pin it so the expectations
     // below name one palette rather than whichever the runner happened to use.
@@ -73,85 +72,94 @@ describe("activation", () => {
   });
 
   it("installs a single stylesheet holding the fonts and glyph styles", () => {
-    expect(styleElement()).not.toBe(null);
+    assert.notEqual(styleElement(), null);
 
     const fontFaces = ruleTexts().filter((rule) => rule.startsWith("@font-face"));
     // The file-icons set ships four fonts; Octicons comes from the editor.
-    expect(fontFaces.length).toBe(4);
+    assert.equal(fontFaces.length, 4);
     for (const rule of fontFaces) {
-      expect(rule).toContain("data:font/woff2;charset=utf-8;base64,");
+      assert.ok(rule.includes("data:font/woff2;charset=utf-8;base64,"));
     }
 
-    expect(ruleTexts().some((rule) => rule.includes(".icon.mi-icon::before"))).toBe(true);
+    assert.equal(
+      ruleTexts().some((rule) => rule.includes(".icon.mi-icon::before")),
+      true,
+    );
   });
 
   it("sizes glyphs relative to the editor's icon box", () => {
     const icon = document.createElement("span");
     icon.classList.add("icon", ...classesFor("/p/script.py"));
     icon.style.setProperty("--ui-icon-size", "20px");
-    jasmine.attachToDOM(icon);
+    globalThis.attachToDOM(icon);
     const style = getComputedStyle(icon, "::before");
-    expect(style.width).toBe("20px");
-    expect(style.verticalAlign).toBe("text-bottom");
+    assert.equal(style.width, "20px");
+    assert.equal(style.verticalAlign, "text-bottom");
 
-    expect(classesFor("/p/script.py")).toContain("mi-g-python-icon");
+    assert.ok(classesFor("/p/script.py").includes("mi-g-python-icon"));
     const glyph = ruleTexts().find((rule) => rule.includes("mi-g-python-icon"));
-    expect(glyph).toContain("calc(var(--ui-icon-size, 16px)");
-    expect(glyph).not.toContain("top:");
+    assert.ok(glyph.includes("calc(var(--ui-icon-size, 16px)"));
+    assert.ok(!glyph.includes("top:"));
   });
 
   it("exposes the colour palette as custom properties", () => {
     const root = ruleTexts().find((rule) => rule.startsWith(":root"));
-    expect(root).toContain("--mi-medium-yellow:");
-    expect(root).toContain("--mi-dark-blue:");
+    assert.ok(root.includes("--mi-medium-yellow:"));
+    assert.ok(root.includes("--mi-dark-blue:"));
   });
 
   it("writes a glyph rule the first time a path needs one", () => {
     const before = ruleTexts().length;
-    expect(ruleTexts().some((rule) => rule.includes("mi-g-python-icon"))).toBe(false);
+    assert.equal(
+      ruleTexts().some((rule) => rule.includes("mi-g-python-icon")),
+      false,
+    );
 
-    expect(classesFor("/p/script.py")).toContain("mi-g-python-icon");
+    assert.ok(classesFor("/p/script.py").includes("mi-g-python-icon"));
 
-    expect(ruleTexts().length).toBeGreaterThan(before);
-    expect(ruleTexts().some((rule) => rule.includes("mi-g-python-icon"))).toBe(true);
+    assert.ok(ruleTexts().length > before);
+    assert.equal(
+      ruleTexts().some((rule) => rule.includes("mi-g-python-icon")),
+      true,
+    );
   });
 
   it("writes each rule only once", () => {
     classesFor("/p/a.py");
     const afterFirst = ruleTexts().length;
     classesFor("/p/b.py");
-    expect(ruleTexts().length).toBe(afterFirst);
+    assert.equal(ruleTexts().length, afterFirst);
   });
 
   it("ignores paths that are not strings", () => {
-    expect(iconFor(null)).toBe(null);
-    expect(iconFor(undefined)).toBe(null);
+    assert.equal(iconFor(null), null);
+    assert.equal(iconFor(undefined), null);
   });
 
   it("only answers for path targets", () => {
-    expect(service.handles).toEqual(["path"]);
+    assert.deepEqual(service.handles, ["path"]);
   });
 
   it("answers with immutable class descriptors", () => {
     const descriptor = iconFor("/p/script.py");
-    expect(descriptor.render).toBe("classes");
-    expect(descriptor.classes).toContain("mi-g-python-icon");
-    expect(Object.isFrozen(descriptor)).toBe(true);
+    assert.equal(descriptor.render, "classes");
+    assert.ok(descriptor.classes.includes("mi-g-python-icon"));
+    assert.equal(Object.isFrozen(descriptor), true);
   });
 
   // The file-icons set carries a directory table; Seti's manifest defines no
   // folder glyphs at all, so it declines and the editor's own icon answers.
   it("answers for directories on the file-icons set", () => {
-    expect(classesFor("/p/node_modules", { directory: true })).toContain("mi-icon");
+    assert.ok(classesFor("/p/node_modules", { directory: true }).includes("mi-icon"));
   });
 
   it("writes the Lumine logo rule for the user configuration directory", () => {
-    expect(classesFor("/p/.lumine", { directory: true })).toContain("mi-g-lumine-icon");
+    assert.ok(classesFor("/p/.lumine", { directory: true }).includes("mi-g-lumine-icon"));
 
     const glyph = ruleTexts().find((rule) => rule.includes("mi-g-lumine-icon"));
-    expect(glyph).toContain("data:image/svg+xml;base64,");
-    expect(glyph).toContain("mask:");
-    expect(glyph).not.toContain("Devicons");
+    assert.ok(glyph.includes("data:image/svg+xml;base64,"));
+    assert.ok(glyph.includes("mask:"));
+    assert.ok(!glyph.includes("Devicons"));
   });
 
   it("declines directories on the seti set", async () => {
@@ -161,28 +169,31 @@ describe("activation", () => {
         .iconFor({ path: "/p/main.js", hints: {} })
         ?.classes.some((name) => name.startsWith("mi-s-")),
     );
-    expect(iconFor("/p/node_modules", { directory: true })).toBe(null);
+    assert.equal(iconFor("/p/node_modules", { directory: true }), null);
   });
 
   // Nothing here has a glyph saying "this folder is a repository", so these
   // three are left to the editor rather than flattened into a plain folder.
   it("declines the directories that carry their own meaning", () => {
-    expect(iconFor("/p/thing", { directory: true, repositoryRoot: true })).toBe(null);
-    expect(iconFor("/p/thing", { directory: true, submodule: true })).toBe(null);
-    expect(iconFor("/p/thing", { directory: true, symlink: true })).toBe(null);
+    assert.equal(iconFor("/p/thing", { directory: true, repositoryRoot: true }), null);
+    assert.equal(iconFor("/p/thing", { directory: true, submodule: true }), null);
+    assert.equal(iconFor("/p/thing", { directory: true, symlink: true }), null);
   });
 
   it("drops the colour class when colouring is turned off", () => {
-    expect(classesFor("/p/main.js")).toContain("mi-c-medium-yellow");
+    assert.ok(classesFor("/p/main.js").includes("mi-c-medium-yellow"));
 
     lumine.config.set("more-icons.coloured", false);
     const classes = classesFor("/p/main.js");
-    expect(classes).toContain("mi-g-js-icon");
-    expect(classes.some((name) => name.startsWith("mi-c-"))).toBe(false);
+    assert.ok(classes.includes("mi-g-js-icon"));
+    assert.equal(
+      classes.some((name) => name.startsWith("mi-c-")),
+      false,
+    );
   });
 
   it("rebuilds the stylesheet when the set changes", async () => {
-    expect(classesFor("/p/main.js")).toContain("mi-g-js-icon");
+    assert.ok(classesFor("/p/main.js").includes("mi-g-js-icon"));
 
     lumine.config.set("more-icons.set", "seti");
     await conditionPromise(() =>
@@ -191,18 +202,21 @@ describe("activation", () => {
         ?.classes.some((name) => name.startsWith("mi-s-")),
     );
 
-    expect(ruleTexts().some((rule) => rule.includes("mi-g-js-icon"))).toBe(false);
+    assert.equal(
+      ruleTexts().some((rule) => rule.includes("mi-g-js-icon")),
+      false,
+    );
     // Seti ships one font, so the previous four @font-face rules are gone too.
-    expect(ruleTexts().filter((rule) => rule.startsWith("@font-face")).length).toBe(1);
-    expect(classesFor("/p/main.js")).toContain("mi-s-_javascript");
+    assert.equal(ruleTexts().filter((rule) => rule.startsWith("@font-face")).length, 1);
+    assert.ok(classesFor("/p/main.js").includes("mi-s-_javascript"));
   });
 
-  it("notifies consumers when its answers change", async () => {
-    const callback = jasmine.createSpy("onDidChange");
+  it("notifies consumers when its answers change", async (t) => {
+    const callback = t.mock.fn();
     const subscription = service.onDidChange(callback);
 
     lumine.config.set("more-icons.coloured", false);
-    expect(callback.calls.count()).toBe(1);
+    assert.equal(callback.mock.callCount(), 1);
 
     lumine.config.set("more-icons.set", "seti");
     await conditionPromise(() =>
@@ -210,15 +224,15 @@ describe("activation", () => {
         .iconFor({ path: "/p/main.js", hints: {} })
         ?.classes.some((name) => name.startsWith("mi-s-")),
     );
-    expect(callback.calls.count()).toBe(2);
+    assert.equal(callback.mock.callCount(), 2);
 
     subscription.dispose();
     lumine.config.set("more-icons.coloured", true);
-    expect(callback.calls.count()).toBe(2);
+    assert.equal(callback.mock.callCount(), 2);
   });
 
-  it("warns and keeps working when a custom theme folder is unusable", async () => {
-    spyOn(lumine.notifications, "addError");
+  it("warns and keeps working when a custom theme folder is unusable", async (t) => {
+    t.mock.method(lumine.notifications, "addError", () => {});
 
     lumine.config.set("more-icons.set", "seti");
     await conditionPromise(() =>
@@ -226,19 +240,19 @@ describe("activation", () => {
         .iconFor({ path: "/p/main.js", hints: {} })
         ?.classes.some((name) => name.startsWith("mi-s-")),
     );
-    lumine.config.set("more-icons.customThemePath", path.join(__dirname, "fixtures"));
+    lumine.config.set("more-icons.customThemePath", path.join(__dirname, "../../spec/fixtures"));
 
-    await conditionPromise(() => lumine.notifications.addError.calls.count() > 0);
+    await conditionPromise(() => lumine.notifications.addError.mock.callCount() > 0);
     await conditionPromise(() =>
       service.iconFor({ path: "/p/main.js", hints: {} })?.classes.includes("mi-g-js-icon"),
     );
-    expect(lumine.notifications.addError).toHaveBeenCalled();
+    assert.ok(lumine.notifications.addError.mock.callCount() > 0);
     // Falls back to the set that needs no external files.
-    expect(classesFor("/p/main.js")).toContain("mi-g-js-icon");
+    assert.ok(classesFor("/p/main.js").includes("mi-g-js-icon"));
   });
 
   it("removes its stylesheet on deactivation", async () => {
     await lumine.packages.deactivatePackage("more-icons");
-    expect(styleElement()).toBe(null);
+    assert.equal(styleElement(), null);
   });
 });

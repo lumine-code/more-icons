@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("native icon set initialization ownership", () => {
   let pack, loader, service;
   const target = { path: "/p/main.js", hints: {} };
@@ -10,35 +12,34 @@ describe("native icon set initialization ownership", () => {
   };
 
   beforeEach(() => {
-    jasmine.useRealClock();
     lumine.config.set("more-icons.set", "file-icons");
     pack = lumine.packages.loadPackage("more-icons");
     pack.requireMainModule();
-    loader = require("../lib/set-loader");
+    loader = require("../../lib/set-loader");
   });
   afterEach(async () => {
     await lumine.packages.deactivatePackage("more-icons");
     lumine.config.unset("more-icons.set");
   });
 
-  it("does not install or read a set after deactivation during its import", async () => {
-    const pending = deferred();
-    const next = { load: jasmine.createSpy("load icon theme") };
-    spyOn(loader, "load").and.returnValue(pending.promise);
+  it("does not install or read a set after deactivation during its import", async (t) => {
+    const loading = deferred();
+    const next = { load: t.mock.fn() };
+    t.mock.method(loader, "load", () => loading.promise);
     await lumine.packages.activatePackage("more-icons");
     await lumine.packages.deactivatePackage("more-icons");
-    pending.resolve(next);
+    loading.resolve(next);
     await flushMicrotasks();
-    expect(next.load).not.toHaveBeenCalled();
-    expect(document.head.querySelector('style[data-dynamic-style="more-icons"]')).toBeNull();
+    assert.equal(next.load.mock.callCount(), 0);
+    assert.equal(document.head.querySelector('style[data-dynamic-style="more-icons"]'), null);
   });
 
-  it("ignores an old import after the configured icon set changes", async () => {
+  it("ignores an old import after the configured icon set changes", async (t) => {
     const actualSeti = await loader.load("seti");
-    const pending = deferred();
-    const retired = { load: jasmine.createSpy("retired theme") };
-    spyOn(loader, "load").and.callFake((name) =>
-      name === "file-icons" ? pending.promise : Promise.resolve(actualSeti),
+    const loading = deferred();
+    const retired = { load: t.mock.fn() };
+    t.mock.method(loader, "load", (name) =>
+      name === "file-icons" ? loading.promise : Promise.resolve(actualSeti),
     );
     await lumine.packages.activatePackage("more-icons");
     service = pack.mainModule.provideIcons();
@@ -46,28 +47,31 @@ describe("native icon set initialization ownership", () => {
     await conditionPromise(() =>
       service.iconFor(target)?.classes.some((name) => name.startsWith("mi-s-")),
     );
-    pending.resolve(retired);
+    loading.resolve(retired);
     await flushMicrotasks();
-    expect(retired.load).not.toHaveBeenCalled();
-    expect(service.iconFor(target).classes.some((name) => name.startsWith("mi-s-"))).toBe(true);
+    assert.equal(retired.load.mock.callCount(), 0);
+    assert.equal(
+      service.iconFor(target).classes.some((name) => name.startsWith("mi-s-")),
+      true,
+    );
   });
 
-  it("keeps the core fallback after a failed import and retries on a later request", async () => {
+  it("keeps the core fallback after a failed import and retries on a later request", async (t) => {
     const actualLoad = loader.load.bind(loader);
     let first = true;
-    spyOn(loader, "load").and.callFake((name) => {
+    t.mock.method(loader, "load", (name) => {
       if (first) {
         first = false;
         return Promise.reject(new Error("Cannot import icon set"));
       }
       return actualLoad(name);
     });
-    const warning = spyOn(lumine.notifications, "addError");
+    const warning = t.mock.method(lumine.notifications, "addError", () => {});
     await lumine.packages.activatePackage("more-icons");
     service = pack.mainModule.provideIcons();
-    await conditionPromise(() => warning.calls.count() > 0);
-    expect(service.iconFor(target)).toBeNull();
+    await conditionPromise(() => warning.mock.callCount() > 0);
+    assert.equal(service.iconFor(target), null);
     await conditionPromise(() => service.iconFor(target) !== null);
-    expect(service.iconFor(target).classes).toContain("mi-g-js-icon");
+    assert.ok(service.iconFor(target).classes.includes("mi-g-js-icon"));
   });
 });

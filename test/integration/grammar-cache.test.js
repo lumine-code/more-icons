@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 
 describe("Seti grammar-dependent icon ownership", () => {
@@ -9,7 +11,7 @@ describe("Seti grammar-dependent icon ownership", () => {
     await lumine.packages.activatePackage("language-python");
     await lumine.packages.activatePackage("language-javascript");
     lumine.config.set("more-icons.set", "seti");
-    await lumine.packages.activatePackage(path.join(__dirname, ".."));
+    await lumine.packages.activatePackage(path.join(__dirname, "../.."));
     main = lumine.packages.getActivePackage("more-icons").mainModule;
     service = main.provideIcons();
     await conditionPromise(() => service.iconFor({ path: "/p/main.js", hints: {} }) !== null);
@@ -35,69 +37,72 @@ describe("Seti grammar-dependent icon ownership", () => {
       "source.js": ["javascript/entry.auditicon"],
     });
 
-    expect(classesFor("/p/python/entry.auditicon")).toContain("mi-s-_python");
-    expect(classesFor("/p/javascript/entry.auditicon")).toContain("mi-s-_javascript");
+    assert.ok(classesFor("/p/python/entry.auditicon").includes("mi-s-_python"));
+    assert.ok(classesFor("/p/javascript/entry.auditicon").includes("mi-s-_javascript"));
   });
 
-  it("refreshes the actual provider and DOM after custom file types change", async () => {
+  it("refreshes the actual provider and DOM after custom file types change", async (t) => {
     const file = "/p/entry.auditicon";
     lumine.config.set("core.customFileTypes", { "source.python": ["auditicon"] });
     const element = iconElement(file);
     await flushMicrotasks();
-    expect(element.classList.contains("mi-s-_python")).toBe(true);
-    const changed = jasmine.createSpy("icon answers changed");
+    assert.equal(element.classList.contains("mi-s-_python"), true);
+    const changed = t.mock.fn();
     subscriptions.push(service.onDidChange(changed));
 
     lumine.config.set("core.customFileTypes", { "source.js": ["auditicon"] });
 
-    expect(classesFor(file)).toContain("mi-s-_javascript");
-    expect(changed).toHaveBeenCalled();
+    assert.ok(classesFor(file).includes("mi-s-_javascript"));
+    assert.ok(changed.mock.callCount() > 0);
     await flushMicrotasks();
-    expect(element.classList.contains("mi-s-_javascript")).toBe(true);
-    expect(element.classList.contains("mi-s-_python")).toBe(false);
+    assert.equal(element.classList.contains("mi-s-_javascript"), true);
+    assert.equal(element.classList.contains("mi-s-_python"), false);
   });
 
-  it("refreshes cached fallback icons when a grammar is registered", async () => {
+  it("refreshes cached fallback icons when a grammar is registered", async (t) => {
     await lumine.packages.deactivatePackage("language-javascript");
     const file = "/p/entry.auditicon";
     lumine.config.set("core.customFileTypes", { "source.js": ["auditicon"] });
     const element = iconElement(file);
     await flushMicrotasks();
-    expect(element.classList.contains("mi-s-_default")).toBe(true);
-    const changed = jasmine.createSpy("grammar added repaint");
+    assert.equal(element.classList.contains("mi-s-_default"), true);
+    const changed = t.mock.fn();
     subscriptions.push(service.onDidChange(changed));
 
     await lumine.packages.activatePackage("language-javascript");
 
-    expect(classesFor(file)).toContain("mi-s-_javascript");
-    expect(changed).toHaveBeenCalled();
+    assert.ok(classesFor(file).includes("mi-s-_javascript"));
+    assert.ok(changed.mock.callCount() > 0);
     await flushMicrotasks();
-    expect(element.classList.contains("mi-s-_javascript")).toBe(true);
+    assert.equal(element.classList.contains("mi-s-_javascript"), true);
   });
 
-  it("refreshes icons when their grammar is removed", async () => {
+  it("refreshes icons when their grammar is removed", async (t) => {
     const file = "/p/entry.auditicon";
     lumine.config.set("core.customFileTypes", { "source.js": ["auditicon"] });
     const element = iconElement(file);
     await flushMicrotasks();
-    expect(element.classList.contains("mi-s-_javascript")).toBe(true);
-    const changed = jasmine.createSpy("grammar removed repaint");
+    assert.equal(element.classList.contains("mi-s-_javascript"), true);
+    const changed = t.mock.fn();
     subscriptions.push(service.onDidChange(changed));
 
     await lumine.packages.deactivatePackage("language-javascript");
 
-    expect(classesFor(file)).toContain("mi-s-_default");
-    expect(changed).toHaveBeenCalled();
+    assert.ok(classesFor(file).includes("mi-s-_default"));
+    assert.ok(changed.mock.callCount() > 0);
     await flushMicrotasks();
-    expect(element.classList.contains("mi-s-_default")).toBe(true);
+    assert.equal(element.classList.contains("mi-s-_default"), true);
   });
 
-  it("keeps static name and extension matches ahead of grammar selection", () => {
-    const select = spyOn(lumine.grammars, "selectGrammar").and.callThrough();
-    const seti = require("../lib/set-seti");
+  it("keeps static name and extension matches ahead of grammar selection", (t) => {
+    const select = t.mock.method(lumine.grammars, "selectGrammar");
+    const seti = require("../../lib/set-seti");
 
-    expect(seti.resolve("/p/file.apex")).toContain("mi-s-_salesforce");
-    expect(select.calls.allArgs().filter(([file]) => file === "/p/file.apex")).toEqual([]);
+    assert.ok(seti.resolve("/p/file.apex").includes("mi-s-_salesforce"));
+    assert.deepEqual(
+      select.mock.calls.map((call) => call.arguments).filter(([file]) => file === "/p/file.apex"),
+      [],
+    );
   });
 
   it("preserves the style and font lifetime during grammar invalidation", async () => {
@@ -110,20 +115,20 @@ describe("Seti grammar-dependent icon ownership", () => {
     lumine.config.set("core.customFileTypes", { "source.python": ["auditicon"] });
     await lumine.packages.deactivatePackage("language-javascript");
 
-    expect(document.head.querySelector('style[data-dynamic-style="more-icons"]')).toBe(style);
-    expect(Array.from(style.sheet.cssRules)).toContain(font);
-    expect(style.sheet.cssRules.length).toBe(ruleCount);
+    assert.equal(document.head.querySelector('style[data-dynamic-style="more-icons"]'), style);
+    assert.ok(Array.from(style.sheet.cssRules).includes(font));
+    assert.equal(style.sheet.cssRules.length, ruleCount);
   });
 
-  it("releases grammar and config listeners when the provider deactivates", async () => {
-    const seti = require("../lib/set-seti");
-    const clear = spyOn(seti, "clearCache").and.callThrough();
+  it("releases grammar and config listeners when the provider deactivates", async (t) => {
+    const seti = require("../../lib/set-seti");
+    const clear = t.mock.method(seti, "clearCache");
     await lumine.packages.deactivatePackage("more-icons");
     lumine.config.set("core.customFileTypes", { "source.js": ["auditicon"] });
     await lumine.packages.deactivatePackage("language-javascript");
     await lumine.packages.activatePackage("language-javascript");
 
-    expect(clear).not.toHaveBeenCalled();
-    expect(document.head.querySelector('style[data-dynamic-style="more-icons"]')).toBe(null);
+    assert.equal(clear.mock.callCount(), 0);
+    assert.equal(document.head.querySelector('style[data-dynamic-style="more-icons"]'), null);
   });
 });

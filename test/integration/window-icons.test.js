@@ -1,9 +1,10 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("node:path");
 
 describe("file icons across editor windows", () => {
   beforeEach(async () => {
-    jasmine.useRealClock();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     lumine.config.set("more-icons.set", "file-icons");
     await lumine.packages.activatePackage("tabs");
     await lumine.packages.activatePackage("breadcrumbs");
@@ -28,8 +29,8 @@ describe("file icons across editor windows", () => {
   function expectGlyph(pane, glyph) {
     for (const icon of fileIcons(pane)) {
       const style = icon.ownerDocument.defaultView.getComputedStyle(icon, "::before");
-      expect(style.content).withContext(icon.className).toContain(glyph);
-      expect(style.display).not.toBe("none");
+      assert.ok(style.content.includes(glyph), icon.className);
+      assert.notEqual(style.display, "none");
     }
   }
 
@@ -73,15 +74,15 @@ describe("file icons across editor windows", () => {
     const binding = lumine.icons.applyTo(icon, target);
     try {
       const style = doc.defaultView.getComputedStyle(icon, "::before");
-      expect(style.fontFamily).toContain("file-icons");
-      expect(style.content).toContain("\ueabe");
+      assert.ok(style.fontFamily.includes("file-icons"));
+      assert.ok(style.content.includes("\ueabe"));
       const faces = await doc.fonts.load('16px "file-icons"', "\ueabe");
-      expect(faces.length).toBe(1);
-      expect(faces[0].status).toBe("loaded");
+      assert.equal(faces.length, 1);
+      assert.equal(faces[0].status, "loaded");
 
       await lumine.packages.deactivatePackage("more-icons");
-      expect(icon.classList.contains("icon-file-text")).toBeTrue();
-      expect(doc.querySelector('style[data-dynamic-style="more-icons"]')).toBeNull();
+      assert.equal(icon.classList.contains("icon-file-text"), true);
+      assert.equal(doc.querySelector('style[data-dynamic-style="more-icons"]'), null);
     } finally {
       binding.dispose();
     }

@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("node:path");
 
 describe("icon mapping source contracts", () => {
@@ -29,16 +31,16 @@ describe("icon mapping source contracts", () => {
   });
 
   it("keeps Mirah glyphs independent of earlier filenames and cache resets", () => {
-    const fileIcons = require("../lib/set-file-icons");
+    const fileIcons = require("../../lib/set-file-icons");
     for (const extension of ["mirah", "druby"]) {
       for (const name of ["one", "two", "three", "four"]) {
         const target = { path: path.join("owned-icons", `${name}.${extension}`), hints: {} };
-        expect(service.iconFor(target)?.classes).toContain("mi-g-mirah-icon");
+        assert.ok(service.iconFor(target)?.classes.includes("mi-g-mirah-icon"));
         fileIcons.clearCache();
-        expect(service.iconFor(target)?.classes).toContain("mi-g-mirah-icon");
+        assert.ok(service.iconFor(target)?.classes.includes("mi-g-mirah-icon"));
       }
     }
-    expect(service.iconFor({ path: "ordinary.js", hints: {} }).classes).toContain("mi-g-js-icon");
+    assert.ok(service.iconFor({ path: "ordinary.js", hints: {} }).classes.includes("mi-g-js-icon"));
   });
 
   it("uses text colour for Seti glyphs when colouring is disabled and restores it", async () => {
@@ -57,14 +59,14 @@ describe("icon mapping source contracts", () => {
     container.appendChild(element);
     const coloured = getComputedStyle(element, "::before").color;
     const text = getComputedStyle(container).color;
-    expect(coloured).not.toBe(text);
+    assert.notEqual(coloured, text);
 
     lumine.config.set("more-icons.coloured", false);
     update();
-    expect(getComputedStyle(element, "::before").color).toBe(text);
+    assert.equal(getComputedStyle(element, "::before").color, text);
 
     lumine.config.set("more-icons.coloured", true);
     update();
-    expect(getComputedStyle(element, "::before").color).toBe(coloured);
+    assert.equal(getComputedStyle(element, "::before").color, coloured);
   });
 });
