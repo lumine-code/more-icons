@@ -84,6 +84,67 @@ describe("file-icons", () => {
   });
 
   describe("the file-icons set", () => {
+    it("skips unrelated suffixes on the first lookup of a filename", (t) => {
+      const rust = iconTable.matchName("main.rs");
+      const test = t.mock.method(rust.match, "test");
+      iconTable.clearCache();
+      assert.equal(iconTable.matchName("unknown.no-such-extension"), null);
+      assert.equal(test.mock.callCount(), 0);
+      assert.equal(iconTable.matchName("example.RS"), rust);
+      assert.equal(test.mock.callCount(), 1);
+    });
+
+    it("returns the first matching rule from the full table, including duplicate extensions", () => {
+      const names = new Set([
+        "index.JS",
+        "test.mjs",
+        "angular.min.js",
+        "sample.geojson",
+        "README.md",
+        ".gitignore",
+        ".ALIAS",
+        "file.alias",
+        "Gemfile",
+        "package.json",
+        "tramp",
+        "δοκιμή.rs",
+        "main.rs\n",
+        "photo.K",
+        "a.3",
+        "no-extension",
+        "",
+      ]);
+      for (const { match } of iconTable.files.byName) {
+        const extension = /^\\\.([\w-]+)\$$/.exec(match.source)?.[1];
+        if (extension) names.add("sample." + extension);
+      }
+      iconTable.clearCache();
+      for (const name of names) {
+        const first = iconTable.files.byName.find(({ match }) => {
+          match.lastIndex = 0;
+          return match.test(name);
+        });
+        assert.equal(iconTable.matchName(name), first ?? null, name);
+      }
+      iconTable.clearCache();
+    });
+
+    it("keeps path rules ahead of cached filename matches", () => {
+      for (const [file, name] of [
+        ["/app/test/01-module.js", "01-module.js"],
+        ["C:\\app\\test\\01-module.js", "01-module.js"],
+        ["/project/roles/name/tasks/config.yml", "config.yml"],
+        ["/repo/.config/GIMP/filters/GimpFoo.settings", "GimpFoo.settings"],
+      ]) {
+        const ordinary = iconTable.matchName(name);
+        const specific = iconTable.matchPath(file);
+        assert.ok(ordinary && specific && ordinary !== specific, file);
+        assert.equal(iconTable.match(file, name), specific, file);
+        assert.equal(iconTable.match("/src/" + name, name), ordinary, file);
+      }
+      assert.notEqual(iconTable.matchName(".lumine", true), iconTable.matchName(".lumine"));
+    });
+
     it("matches by extension", () => {
       assert.ok(fileIcons.resolve("/p/main.js").includes("mi-g-js-icon"));
       assert.ok(fileIcons.resolve("/p/script.py").includes("mi-g-python-icon"));
