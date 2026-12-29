@@ -375,6 +375,30 @@ describe("file-icons", () => {
       assert.ok(seti.resolve("/p/main.js", { mode: "light" }).includes("mi-s-_javascript_light"));
     });
 
+    it("reuses the light mappings while scanning different files and switching modes", () => {
+      const theme = seti.load();
+      let copies = 0;
+      theme.light.fileExtensions = new Proxy(theme.light.fileExtensions, {
+        ownKeys(target) {
+          copies++;
+          return Reflect.ownKeys(target);
+        },
+      });
+      for (let index = 0; index < 64; index++) {
+        const file = "/p/example" + index + ".apex";
+        assert.ok(seti.resolve(file, { mode: "light" }).includes("mi-s-_salesforce_light"));
+        assert.ok(seti.resolve(file, { mode: "dark" }).includes("mi-s-_salesforce"));
+      }
+      assert.ok(copies <= 1);
+    });
+
+    it("treats prototype names as ordinary file names and extensions", () => {
+      for (const file of ["constructor", "__proto__", "sample.constructor", "sample.__proto__"]) {
+        assert.ok(seti.resolve("/p/" + file)?.includes("mi-s-_default"));
+        assert.ok(seti.resolve("/p/" + file, { mode: "light" })?.includes("mi-s-_default_light"));
+      }
+    });
+
     it("leaves directories alone", () => {
       assert.equal(seti.resolve("/p/src", { directory: true }), null);
     });
