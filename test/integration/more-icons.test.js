@@ -84,6 +84,35 @@ describe("file-icons", () => {
   });
 
   describe("the file-icons set", () => {
+    it("keeps recent lookups across a cache rotation and releases retired names", (t) => {
+      const rust = iconTable.matchName("old.rs");
+      const test = t.mock.method(rust.match, "test");
+      iconTable.clearCache();
+      t.after(() => iconTable.clearCache());
+      assert.equal(iconTable.matchName("old.rs"), rust);
+      for (let i = 0; i < 2046; i++) iconTable.matchName(i + ".swp");
+      assert.equal(iconTable.matchName("recent.rs"), rust);
+      iconTable.matchName("next.swp");
+      assert.equal(iconTable.matchName("recent.rs"), rust);
+      assert.equal(test.mock.callCount(), 2);
+      for (let i = 2046; i < 4096; i++) iconTable.matchName(i + ".swp");
+      assert.equal(iconTable.matchName("old.rs"), rust);
+      assert.equal(test.mock.callCount(), 3);
+    });
+
+    it("drops file and path answers when the set is unloaded", (t) => {
+      const file = "/repo/test/01-module.js";
+      const rule = iconTable.matchPath(file);
+      const name = iconTable.matchName("old.rs");
+      const pathTest = t.mock.method(rule.match, "test");
+      const nameTest = t.mock.method(name.match, "test");
+      fileIcons.unload();
+      assert.equal(iconTable.matchPath(file), rule);
+      assert.equal(pathTest.mock.callCount(), 1);
+      assert.equal(iconTable.matchName("old.rs"), name);
+      assert.equal(nameTest.mock.callCount(), 1);
+    });
+
     it("skips unrelated suffixes on the first lookup of a filename", (t) => {
       const rust = iconTable.matchName("main.rs");
       const test = t.mock.method(rust.match, "test");
@@ -401,6 +430,15 @@ describe("file-icons", () => {
 
     it("leaves directories alone", () => {
       assert.equal(seti.resolve("/p/src", { directory: true }), null);
+    });
+
+    it("bounds resolved paths and releases both batches on grammar invalidation", () => {
+      const current = seti.load();
+      for (let i = 0; i < 6000; i++) seti.resolve("/project/" + i + ".apex");
+      assert.ok(current.cache.size > 0 && current.cache.size <= 4096);
+      assert.ok(seti.resolve("/project/0.apex").includes("mi-s-_salesforce"));
+      seti.clearCache();
+      assert.equal(current.cache.size, 0);
     });
 
     it("builds a font declaration from the manifest", () => {
